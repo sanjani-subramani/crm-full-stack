@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TeleCom SIM Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --card: #1a2235;
+    --border: #1e3a5f;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7c3aed;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: 240px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+    overflow: hidden;
+  }
+
+  .sidebar-logo {
+    padding: 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-logo .logo-tag {
+    font-family: var(--font-head);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .sidebar-logo h1 {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    margin-top: 4px;
+    line-height: 1.2;
+  }
+
+  .sidebar-nav {
+    flex: 1;
+    padding: 16px 0;
+    overflow-y: auto;
+  }
+
+  .nav-section {
+    padding: 8px 20px 4px;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-left: 3px solid transparent;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .nav-item:hover { background: rgba(0,212,255,0.05); color: var(--text); }
+  .nav-item.active {
+    border-left-color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    color: var(--accent);
+  }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* MAIN */
+  .main {
+    margin-left: 240px;
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  .topbar {
+    height: 60px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 32px;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .topbar h2 {
+    font-family: var(--font-head);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    flex: 1;
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.4 } }
+  .status-label { font-size: 11px; color: var(--muted); }
+
+  .content {
+    padding: 32px;
+  }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* DASHBOARD */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s;
+  }
+  .stat-card:hover { transform: translateY(-2px); }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-color, var(--accent));
+  }
+  .stat-card .label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .stat-card .value {
+    font-family: var(--font-head);
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent-color, var(--accent));
+  }
+  .stat-card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .arch-diagram {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .arch-diagram h3 {
+    font-family: var(--font-head);
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .arch-node {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--text);
+    position: relative;
+  }
+  .arch-node.primary { border-color: var(--accent); color: var(--accent); }
+  .arch-node.secondary { border-color: var(--accent2); color: var(--accent2); }
+  .arch-node.tertiary { border-color: var(--accent3); color: var(--accent3); }
+  .arch-arrow { color: var(--muted); font-size: 14px; }
+  .arch-label { font-size: 9px; color: var(--muted); text-align: center; margin-top: 3px; }
+
+  /* TABLE */
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 20px;
+  }
+  .table-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .table-header h3 {
+    font-family: var(--font-head);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    background: var(--panel);
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr {
+    border-bottom: 1px solid rgba(30,58,95,0.4);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: rgba(0,212,255,0.03); }
+  tbody td {
+    padding: 12px 16px;
+    font-size: 12px;
+    vertical-align: middle;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 48px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .empty-state .empty-icon { font-size: 32px; margin-bottom: 8px; }
+
+  /* BADGE */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .badge-green { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-yellow { background: rgba(245,158,11,0.15); color: var(--yellow); }
+  .badge-blue { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .badge-purple { background: rgba(124,58,237,0.15); color: var(--accent3); }
+  .badge-orange { background: rgba(255,107,53,0.15); color: var(--accent2); }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { background: #00b8d9; box-shadow: 0 0 20px rgba(0,212,255,0.3); }
+  .btn-danger {
+    background: rgba(239,68,68,0.15);
+    color: var(--red);
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.25); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+  .btn-sm { padding: 4px 10px; font-size: 10px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 600px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-head {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-head h3 {
+    font-family: var(--font-head);
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+  .modal-close:hover { color: var(--red); }
+  .modal-body { padding: 24px; }
+
+  /* FORM */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .form-grid.single { grid-template-columns: 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.span2 { grid-column: span 2; }
+  .form-group label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+  }
+  .form-group select option { background: var(--panel); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* TOAST */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--green);
+    color: #000;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 999;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s;
+    max-width: 320px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.error { background: var(--red); color: #fff; }
+
+  /* Use Case Actions */
+  .use-case-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .uc-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .uc-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(0,212,255,0.1);
+    transform: translateY(-2px);
+  }
+  .uc-icon { font-size: 24px; margin-bottom: 8px; }
+  .uc-label {
+    font-family: var(--font-head);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .page-header h2 {
+    font-family: var(--font-head);
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .page-header p {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .actions-cell { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-tag">Telecom</div>
+    <h1>SIM<br/>Manager</h1>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Overview</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">◈</span> Dashboard
+    </div>
+    <div class="nav-section">Use Cases</div>
+    <div class="nav-item" onclick="showPage('orders')">
+      <span class="nav-icon">⚡</span> Order Manager
+    </div>
+    <div class="nav-item" onclick="showPage('activation')">
+      <span class="nav-icon">◉</span> Activation
+    </div>
+    <div class="nav-section">Modules</div>
+    <div class="nav-item" onclick="showPage('catalog')">
+      <span class="nav-icon">▦</span> Catalog
+    </div>
+    <div class="nav-item" onclick="showPage('crm')">
+      <span class="nav-icon">◧</span> CRM
+    </div>
+    <div class="nav-item" onclick="showPage('cis')">
+      <span class="nav-icon">◎</span> CIS
+    </div>
+    <div class="nav-item" onclick="showPage('billing')">
+      <span class="nav-icon">◈</span> Billing
+    </div>
+    <div class="nav-item" onclick="showPage('charging')">
+      <span class="nav-icon">◬</span> Charging
+    </div>
+  </nav>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="topbar">
+    <h2 id="page-title">Dashboard</h2>
+    <div class="status-dot"></div>
+    <span class="status-label">System Online</span>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card" style="--accent-color: var(--accent)">
+          <div class="label">Total Orders</div>
+          <div class="value" id="stat-orders">0</div>
+          <div class="sub">All time</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--green)">
+          <div class="label">Completed</div>
+          <div class="value" id="stat-completed">0</div>
+          <div class="sub">Successfully processed</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--yellow)">
+          <div class="label">Pending</div>
+          <div class="value" id="stat-pending">0</div>
+          <div class="sub">Awaiting processing</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--accent2)">
+          <div class="label">Catalog Plans</div>
+          <div class="value" id="stat-plans">0</div>
+          <div class="sub">Active plans</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--accent3)">
+          <div class="label">Customers</div>
+          <div class="value" id="stat-customers">0</div>
+          <div class="sub">Registered in CIS</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--green)">
+          <div class="label">HLR Success</div>
+          <div class="value" id="stat-hlr">0</div>
+          <div class="sub">Activation records</div>
+        </div>
+      </div>
+
+      <div class="arch-diagram">
+        <h3>System Architecture</h3>
+        <div class="arch-flow">
+          <div>
+            <div class="arch-node primary">CRM</div>
+            <div class="arch-label">GUI Layer</div>
+          </div>
+          <div class="arch-arrow">──REST──▶</div>
+          <div>
+            <div class="arch-node">Order Manager</div>
+            <div class="arch-label">Orchestrator</div>
+          </div>
+          <div class="arch-arrow">──▶</div>
+          <div>
+            <div class="arch-node secondary">Billing</div>
+            <div class="arch-label">Deals & Plans</div>
+          </div>
+          <div class="arch-arrow">──▶</div>
+          <div>
+            <div class="arch-node tertiary">Activation</div>
+            <div class="arch-label">HLR + HSS</div>
+          </div>
+        </div>
+        <div style="margin-top: 16px;" class="arch-flow">
+          <div>
+            <div class="arch-node primary">CRM</div>
+          </div>
+          <div class="arch-arrow">──REST──▶</div>
+          <div>
+            <div class="arch-node">CIS</div>
+            <div class="arch-label">Customer Address</div>
+          </div>
+          <div style="margin-left: 32px;">
+            <div class="arch-node" style="border-color:var(--accent2);color:var(--accent2)">Catalog</div>
+            <div class="arch-label">299/399/499/∞</div>
+          </div>
+          <div class="arch-arrow">──REST──▶</div>
+          <div>
+            <div class="arch-node">Charging</div>
+            <div class="arch-label">Priority & TPS</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-header">
+          <h3>Recent Orders</h3>
+          <button class="btn btn-ghost btn-sm" onclick="showPage('orders')">View All →</button>
+        </div>
+        <div id="recent-orders-table"></div>
+      </div>
+    </div>
+
+    <!-- ORDERS PAGE -->
+    <div class="page" id="page-orders">
+      <div class="page-header">
+        <div>
+          <h2>Order Manager</h2>
+          <p>Manage all 7 SIM use cases</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-order')">+ New Order</button>
+      </div>
+
+      <div class="use-case-grid">
+        <div class="uc-card" onclick="quickOrder('activate')">
+          <div class="uc-icon">📶</div>
+          <div class="uc-label">SIM Activate</div>
+        </div>
+        <div class="uc-card" onclick="quickOrder('deactivate')">
+          <div class="uc-icon">🚫</div>
+          <div class="uc-label">Deactivate</div>
+        </div>
+        <div class="uc-card" onclick="quickOrder('suspend')">
+          <div class="uc-icon">⏸</div>
+          <div class="uc-label">Suspend</div>
+        </div>
+        <div class="uc-card" onclick="quickOrder('resume')">
+          <div class="uc-icon">▶️</div>
+          <div class="uc-label">Resume</div>
+        </div>
+        <div class="uc-card" onclick="quickOrder('disconnect')">
+          <div class="uc-icon">🔌</div>
+          <div class="uc-label">Disconnect</div>
+        </div>
+        <div class="uc-card" onclick="quickOrder('subscribe')">
+          <div class="uc-icon">✅</div>
+          <div class="uc-label">Subscribe</div>
+        </div>
+        <div class="uc-card" onclick="quickOrder('unsubscribe')">
+          <div class="uc-icon">❌</div>
+          <div class="uc-label">Un-Subscribe</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-header">
+          <h3>All Orders</h3>
+          <button class="btn btn-ghost btn-sm" onclick="loadOrders()">↻ Refresh</button>
+        </div>
+        <div id="orders-table"></div>
+      </div>
+    </div>
+
+    <!-- ACTIVATION PAGE -->
+    <div class="page" id="page-activation">
+      <div class="page-header">
+        <div>
+          <h2>Activation System</h2>
+          <p>HLR & HSS activation records</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadActivations()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Activation Records</h3></div>
+        <div id="activation-table"></div>
+      </div>
+    </div>
+
+    <!-- CATALOG PAGE -->
+    <div class="page" id="page-catalog">
+      <div class="page-header">
+        <div>
+          <h2>Catalog</h2>
+          <p>Plan definitions — 299 / 399 / 499 / Unlimited</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-catalog')">+ Add Plan</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Plans</h3></div>
+        <div id="catalog-table"></div>
+      </div>
+    </div>
+
+    <!-- CRM PAGE -->
+    <div class="page" id="page-crm">
+      <div class="page-header">
+        <div>
+          <h2>CRM</h2>
+          <p>Customer Relationship Management entries</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-crm')">+ Add Entry</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>CRM Entries</h3></div>
+        <div id="crm-table"></div>
+      </div>
+    </div>
+
+    <!-- CIS PAGE -->
+    <div class="page" id="page-cis">
+      <div class="page-header">
+        <div>
+          <h2>CIS</h2>
+          <p>Customer Information System — Address & Region</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-cis')">+ Add Customer</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Customers</h3></div>
+        <div id="cis-table"></div>
+      </div>
+    </div>
+
+    <!-- BILLING PAGE -->
+    <div class="page" id="page-billing">
+      <div class="page-header">
+        <div>
+          <h2>Billing</h2>
+          <p>Deals, validity and status</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-billing')">+ Add Deal</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Deals</h3></div>
+        <div id="billing-table"></div>
+      </div>
+    </div>
+
+    <!-- CHARGING PAGE -->
+    <div class="page" id="page-charging">
+      <div class="page-header">
+        <div>
+          <h2>Charging</h2>
+          <p>TPS priority and consumption profiles</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-charging')">+ Add Profile</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Charging Profiles</h3></div>
+        <div id="charging-table"></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- MODALS -->
+<!-- Order Modal -->
+<div class="modal-overlay" id="modal-order">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>New Order</h3>
+      <button class="modal-close" onclick="closeModal('modal-order')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Customer ID *</label>
+          <input type="text" id="o-customer" placeholder="CUST-XXXXXX"/>
+        </div>
+        <div class="form-group">
+          <label>Action *</label>
+          <select id="o-action">
+            <option value="activate">Activate</option>
+            <option value="deactivate">Deactivate</option>
+            <option value="suspend">Suspend</option>
+            <option value="resume">Resume</option>
+            <option value="disconnect">Disconnect</option>
+            <option value="subscribe">Subscribe</option>
+            <option value="unsubscribe">Unsubscribe</option>
+          </select>
+        </div>
+        <div class="form-group span2">
+          <label>Plan POID (optional)</label>
+          <input type="text" id="o-poid" placeholder="e.g. A1B2C3D4"/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-order')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitOrder()">Submit Order</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Catalog Modal -->
+<div class="modal-overlay" id="modal-catalog">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="catalog-modal-title">Add Plan</h3>
+      <button class="modal-close" onclick="closeModal('modal-catalog')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>POID (Product Offer ID)</label>
+          <input type="text" id="c-poid" placeholder="Auto-generated if blank"/>
+        </div>
+        <div class="form-group">
+          <label>Service Type</label>
+          <select id="c-service">
+            <option value="data">Data</option>
+            <option value="voice">Voice</option>
+            <option value="sms">SMS</option>
+            <option value="social_media">Social Media</option>
+          </select>
+        </div>
+        <div class="form-group span2">
+          <label>Product Description *</label>
+          <input type="text" id="c-desc" placeholder="e.g. 299 Prepaid Data Plan"/>
+        </div>
+        <div class="form-group">
+          <label>Spec Subtype</label>
+          <select id="c-subtype">
+            <option value="addon">Addon</option>
+            <option value="promotion">Promotion</option>
+            <option value="bundle">Bundle</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Payment Type</label>
+          <select id="c-payment">
+            <option value="prepaid">Prepaid</option>
+            <option value="postpaid">Postpaid</option>
+            <option value="both">Both</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Offering Type</label>
+          <select id="c-offering">
+            <option value="recurring">Recurring</option>
+            <option value="one-time">One-Time</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Active Period Length</label>
+          <input type="number" id="c-period" placeholder="e.g. 28"/>
+        </div>
+        <div class="form-group">
+          <label>Active Period Units</label>
+          <select id="c-units">
+            <option value="days">Days</option>
+            <option value="hours">Hours</option>
+            <option value="months">Months</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Quota</label>
+          <select id="c-quota">
+            <option value="1GB">1 GB</option>
+            <option value="2GB">2 GB</option>
+            <option value="5GB">5 GB</option>
+            <option value="10GB">10 GB</option>
+            <option value="unlimited">Unlimited</option>
+            <option value="100min">100 Min</option>
+            <option value="UNT">UNT</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Price (₹)</label>
+          <input type="number" id="c-price" placeholder="e.g. 299"/>
+        </div>
+        <div class="form-group">
+          <label>Subscription Fee (₹)</label>
+          <input type="number" id="c-subfee" placeholder="e.g. 0"/>
+        </div>
+        <div class="form-group">
+          <label>Bill Cycle Enable</label>
+          <select id="c-bill">
+            <option value="true">True</option>
+            <option value="false">False</option>
+          </select>
+        </div>
+        <div class="form-group span2">
+          <label>TPS Social Groups</label>
+          <input type="text" id="c-tps" placeholder="e.g. WhatsApp, Twitter, Facebook, Meta"/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-catalog')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitCatalog()">Save Plan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CRM Modal -->
+<div class="modal-overlay" id="modal-crm">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add CRM Entry</h3>
+      <button class="modal-close" onclick="closeModal('modal-crm')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Customer ID *</label>
+          <input type="text" id="crm-cid" placeholder="CUST-XXXXXX"/>
+        </div>
+        <div class="form-group">
+          <label>Siebel Action</label>
+          <input type="text" id="crm-action" placeholder="e.g. Activate"/>
+        </div>
+        <div class="form-group">
+          <label>Portal Plan Deal</label>
+          <select id="crm-deal">
+            <option value="299">₹299 Plan</option>
+            <option value="399">₹399 Plan</option>
+            <option value="499">₹499 Plan</option>
+            <option value="unlimited">Unlimited</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Plan Type</label>
+          <select id="crm-plantype">
+            <option value="prepaid">Prepaid</option>
+            <option value="postpaid">Postpaid</option>
+          </select>
+        </div>
+        <div class="form-group span2">
+          <label>Siebel Description</label>
+          <textarea id="crm-desc" placeholder="Description..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Service Type</label>
+          <select id="crm-service">
+            <option value="data">Data</option>
+            <option value="voice">Voice</option>
+            <option value="sms">SMS</option>
+            <option value="social_media">Social Media</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Siebel Spec Subtype</label>
+          <select id="crm-subtype">
+            <option value="bundles">Bundles</option>
+            <option value="upfront">Upfront</option>
+            <option value="both">Both</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Siebel MRC (₹)</label>
+          <input type="number" id="crm-mrc" placeholder="Monthly Recurring Charge"/>
+        </div>
+        <div class="form-group">
+          <label>Siebel NRC (₹)</label>
+          <input type="number" id="crm-nrc" placeholder="Non-Recurring Charge"/>
+        </div>
+        <div class="form-group">
+          <label>Eligible Packages</label>
+          <input type="text" id="crm-pkgs" placeholder="Package names..."/>
+        </div>
+        <div class="form-group">
+          <label>Eligible Organisation</label>
+          <input type="text" id="crm-org" placeholder="Corporate / Individual"/>
+        </div>
+        <div class="form-group">
+          <label>Enable Subscription</label>
+          <select id="crm-sub">
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Enable Unsubscription</label>
+          <select id="crm-unsub">
+            <option value="false">No</option>
+            <option value="true">Yes</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Read-only Promotions</label>
+          <select id="crm-ro">
+            <option value="false">No</option>
+            <option value="true">Yes</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Allow Ad Promotions</label>
+          <select id="crm-ad">
+            <option value="false">No</option>
+            <option value="true">Yes</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-crm')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitCRM()">Save Entry</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CIS Modal -->
+<div class="modal-overlay" id="modal-cis">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Customer (CIS)</h3>
+      <button class="modal-close" onclick="closeModal('modal-cis')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Customer ID (optional)</label>
+          <input type="text" id="cis-id" placeholder="Auto-generated if blank"/>
+        </div>
+        <div class="form-group">
+          <label>Region *</label>
+          <select id="cis-region">
+            <option value="India">India</option>
+            <option value="Sri Lanka">Sri Lanka</option>
+            <option value="Bangladesh">Bangladesh</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>State *</label>
+          <input type="text" id="cis-state" placeholder="e.g. TN, AP"/>
+        </div>
+        <div class="form-group">
+          <label>District *</label>
+          <input type="text" id="cis-dist" placeholder="e.g. Chennai"/>
+        </div>
+        <div class="form-group">
+          <label>ZIP / Pincode *</label>
+          <input type="text" id="cis-zip" placeholder="e.g. 600001"/>
+        </div>
+        <div class="form-group">
+          <label>GEOS</label>
+          <input type="text" id="cis-geos" placeholder="Geographic zone"/>
+        </div>
+        <div class="form-group span2">
+          <label>Address 1 (Door No, Street) *</label>
+          <input type="text" id="cis-addr1" placeholder="Door No, Street Name"/>
+        </div>
+        <div class="form-group span2">
+          <label>Address 2 (Area)</label>
+          <input type="text" id="cis-addr2" placeholder="Area, Locality"/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-cis')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitCIS()">Save Customer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Billing Modal -->
+<div class="modal-overlay" id="modal-billing">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Deal (Billing)</h3>
+      <button class="modal-close" onclick="closeModal('modal-billing')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Deal Name *</label>
+          <input type="text" id="b-name" placeholder="e.g. 299 Data Deal"/>
+        </div>
+        <div class="form-group">
+          <label>POID (linked plan)</label>
+          <input type="text" id="b-poid" placeholder="Product Offer ID"/>
+        </div>
+        <div class="form-group span2">
+          <label>Deal Description</label>
+          <textarea id="b-desc" placeholder="Description..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="b-status">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="expired">Expired</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Quantity / Quota</label>
+          <input type="number" id="b-qty" placeholder="e.g. 5"/>
+        </div>
+        <div class="form-group">
+          <label>Validity Start Date</label>
+          <input type="date" id="b-start"/>
+        </div>
+        <div class="form-group">
+          <label>Validity End Date</label>
+          <input type="date" id="b-end"/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-billing')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitBilling()">Save Deal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charging Modal -->
+<div class="modal-overlay" id="modal-charging">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Charging Profile</h3>
+      <button class="modal-close" onclick="closeModal('modal-charging')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Customer ID *</label>
+          <input type="text" id="ch-cid" placeholder="CUST-XXXXXX"/>
+        </div>
+        <div class="form-group">
+          <label>UCID (Usage Counter ID)</label>
+          <input type="text" id="ch-ucid" placeholder="Counter ID"/>
+        </div>
+        <div class="form-group">
+          <label>Major Priority</label>
+          <input type="number" id="ch-major" placeholder="e.g. 1"/>
+        </div>
+        <div class="form-group">
+          <label>Minor Priority</label>
+          <input type="number" id="ch-minor" placeholder="e.g. 2"/>
+        </div>
+        <div class="form-group">
+          <label>Consumption Classification</label>
+          <input type="text" id="ch-class" placeholder="e.g. standard"/>
+        </div>
+        <div class="form-group">
+          <label>TPS Charging Interval</label>
+          <select id="ch-interval">
+            <option value="per_minute">Per Minute</option>
+            <option value="per_second">Per Second</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Threshold Factor 1st</label>
+          <input type="number" id="ch-t1" placeholder="e.g. 0.5" step="0.01"/>
+        </div>
+        <div class="form-group">
+          <label>Threshold Factor 2nd</label>
+          <input type="number" id="ch-t2" placeholder="e.g. 0.8" step="0.01"/>
+        </div>
+        <div class="form-group span2">
+          <label>Threshold Factor 3rd</label>
+          <input type="number" id="ch-t3" placeholder="e.g. 1.0" step="0.01"/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-charging')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitCharging()">Save Profile</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = '';
+
+// --- NAVIGATION ---
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(name === 'orders' ? 'order' : name)) n.classList.add('active');
+  });
+  const titles = {
+    dashboard: 'Dashboard', orders: 'Order Manager', activation: 'Activation System',
+    catalog: 'Catalog', crm: 'CRM', cis: 'CIS', billing: 'Billing', charging: 'Charging'
+  };
+  document.getElementById('page-title').textContent = titles[name] || name;
+  const loaders = {
+    dashboard: loadDashboard, orders: loadOrders, activation: loadActivations,
+    catalog: loadCatalog, crm: loadCRM, cis: loadCIS, billing: loadBilling, charging: loadCharging
+  };
+  if (loaders[name]) loaders[name]();
+}
+
+// --- TOAST ---
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type === 'error' ? 'error show' : 'show';
+  setTimeout(() => t.className = '', 3000);
+}
+
+// --- MODAL ---
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// --- API HELPERS ---
+async function api(method, path, body) {
+  const opts = { method, headers: {'Content-Type': 'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Request failed');
+  return data;
+}
+
+function actionBadge(action) {
+  const map = {
+    activate: 'badge-green', deactivate: 'badge-red', suspend: 'badge-yellow',
+    resume: 'badge-blue', disconnect: 'badge-red', subscribe: 'badge-purple', unsubscribe: 'badge-orange'
+  };
+  return `<span class="badge ${map[action]||'badge-blue'}">${action}</span>`;
+}
+function statusBadge(s) {
+  const map = { completed:'badge-green', pending:'badge-yellow', failed:'badge-red', active:'badge-green', inactive:'badge-red', expired:'badge-yellow' };
+  return `<span class="badge ${map[s]||'badge-blue'}">${s}</span>`;
+}
+function emptyState(msg) {
+  return `<div class="empty-state"><div class="empty-icon">◌</div>${msg}</div>`;
+}
+
+// --- DASHBOARD ---
+async function loadDashboard() {
+  try {
+    const [summary, plans, customers, orders] = await Promise.all([
+      api('GET', '/api/activation/dashboard/summary'),
+      api('GET', '/api/catalog/plans'),
+      api('GET', '/api/cis/'),
+      api('GET', '/api/orders/')
+    ]);
+    document.getElementById('stat-orders').textContent = summary.total_activations + summary.pending_orders + summary.completed_orders;
+    document.getElementById('stat-completed').textContent = summary.completed_orders;
+    document.getElementById('stat-pending').textContent = summary.pending_orders;
+    document.getElementById('stat-plans').textContent = plans.length;
+    document.getElementById('stat-customers').textContent = customers.length;
+    document.getElementById('stat-hlr').textContent = summary.hlr_success;
+
+    const recent = orders.slice(0, 5);
+    const tbody = recent.length ? `<table><thead><tr>
+      <th>Order ID</th><th>Customer</th><th>Action</th><th>Status</th><th>Date</th>
+    </tr></thead><tbody>${recent.map(o => `<tr>
+      <td style="color:var(--accent);font-weight:700">${o.order_id}</td>
+      <td>${o.customer_id}</td>
+      <td>${actionBadge(o.action)}</td>
+      <td>${statusBadge(o.order_status)}</td>
+      <td style="color:var(--muted)">${o.order_date||o.created_at}</td>
+    </tr>`).join('')}</tbody></table>` : emptyState('No orders yet. Create your first order!');
+    document.getElementById('recent-orders-table').innerHTML = tbody;
+  } catch(e) { console.error(e); }
+}
+
+// --- ORDERS ---
+async function loadOrders() {
+  try {
+    const orders = await api('GET', '/api/orders/');
+    if (!orders.length) {
+      document.getElementById('orders-table').innerHTML = emptyState('No orders found. Use the use case cards above to create one!');
+      return;
+    }
+    document.getElementById('orders-table').innerHTML = `<table><thead><tr>
+      <th>Order ID</th><th>Customer ID</th><th>Action</th><th>Plan</th><th>Status</th><th>Date</th><th>Actions</th>
+    </tr></thead><tbody>${orders.map(o => `<tr>
+      <td style="color:var(--accent);font-weight:700">${o.order_id}</td>
+      <td>${o.customer_id}</td>
+      <td>${actionBadge(o.action)}</td>
+      <td>${o.plan_poid || '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${statusBadge(o.order_status)}</td>
+      <td style="color:var(--muted);font-size:11px">${o.order_date||o.created_at}</td>
+      <td><div class="actions-cell">
+        <button class="btn btn-danger btn-sm" onclick="cancelOrder('${o.order_id}')">Cancel</button>
+      </div></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load orders','error'); }
+}
+
+function quickOrder(action) {
+  document.getElementById('o-action').value = action;
+  openModal('modal-order');
+}
+
+async function submitOrder() {
+  const cid = document.getElementById('o-customer').value.trim();
+  const action = document.getElementById('o-action').value;
+  const poid = document.getElementById('o-poid').value.trim();
+  if (!cid) { toast('Customer ID required','error'); return; }
+  try {
+    const r = await api('POST', '/api/orders/', { customer_id: cid, action, plan_poid: poid || null });
+    toast(`Order ${r.order_id} created!`);
+    closeModal('modal-order');
+    document.getElementById('o-customer').value = '';
+    document.getElementById('o-poid').value = '';
+    loadOrders();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function cancelOrder(id) {
+  try {
+    await api('PUT', `/api/orders/${id}`, { order_status: 'cancelled', cancel: true });
+    toast('Order cancelled');
+    loadOrders();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// --- ACTIVATION ---
+async function loadActivations() {
+  try {
+    const rows = await api('GET', '/api/activation/');
+    if (!rows.length) {
+      document.getElementById('activation-table').innerHTML = emptyState('No activations yet. Create an order first!');
+      return;
+    }
+    document.getElementById('activation-table').innerHTML = `<table><thead><tr>
+      <th>ID</th><th>Customer</th><th>Order ID</th><th>Action</th><th>HLR</th><th>HSS</th><th>Time</th>
+    </tr></thead><tbody>${rows.map(r => `<tr>
+      <td style="color:var(--muted)">${r.id}</td>
+      <td>${r.customer_id}</td>
+      <td style="color:var(--accent)">${r.order_id}</td>
+      <td>${actionBadge(r.action)}</td>
+      <td>${statusBadge(r.hlr_status)}</td>
+      <td>${statusBadge(r.hss_status)}</td>
+      <td style="color:var(--muted);font-size:11px">${r.activated_at}</td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load activations','error'); }
+}
+
+// --- CATALOG ---
+async function loadCatalog() {
+  try {
+    const plans = await api('GET', '/api/catalog/plans');
+    if (!plans.length) {
+      document.getElementById('catalog-table').innerHTML = emptyState('No plans yet. Add your first plan!');
+      return;
+    }
+    document.getElementById('catalog-table').innerHTML = `<table><thead><tr>
+      <th>POID</th><th>Description</th><th>Service</th><th>Payment</th><th>Price</th><th>Quota</th><th>Period</th><th>Actions</th>
+    </tr></thead><tbody>${plans.map(p => `<tr>
+      <td style="color:var(--accent);font-weight:700">${p.poid}</td>
+      <td>${p.product_description}</td>
+      <td><span class="badge badge-blue">${p.service_type}</span></td>
+      <td><span class="badge ${p.payment_type==='prepaid'?'badge-green':'badge-purple'}">${p.payment_type}</span></td>
+      <td style="color:var(--accent2);font-weight:700">₹${p.price}</td>
+      <td>${p.quota}</td>
+      <td>${p.active_period_length} ${p.active_period_units}</td>
+      <td><div class="actions-cell">
+        <button class="btn btn-danger btn-sm" onclick="deletePlan('${p.poid}')">Delete</button>
+      </div></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load catalog','error'); }
+}
+
+async function submitCatalog() {
+  const payload = {
+    poid: document.getElementById('c-poid').value || null,
+    product_description: document.getElementById('c-desc').value,
+    spec_subtype: document.getElementById('c-subtype').value,
+    payment_type: document.getElementById('c-payment').value,
+    offering_type: document.getElementById('c-offering').value,
+    active_period_length: parseInt(document.getElementById('c-period').value) || 28,
+    active_period_units: document.getElementById('c-units').value,
+    quota: document.getElementById('c-quota').value,
+    subscription_fee: parseFloat(document.getElementById('c-subfee').value) || 0,
+    price: parseFloat(document.getElementById('c-price').value) || 0,
+    bill_cycle_enable: document.getElementById('c-bill').value === 'true',
+    service_type: document.getElementById('c-service').value,
+    tps_social_groups: document.getElementById('c-tps').value || null
+  };
+  if (!payload.product_description) { toast('Description required','error'); return; }
+  try {
+    const r = await api('POST', '/api/catalog/plans', payload);
+    toast(`Plan ${r.poid} created!`);
+    closeModal('modal-catalog');
+    loadCatalog();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deletePlan(poid) {
+  if (!confirm('Delete this plan?')) return;
+  try {
+    await api('DELETE', `/api/catalog/plans/${poid}`);
+    toast('Plan deleted');
+    loadCatalog();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// --- CRM ---
+async function loadCRM() {
+  try {
+    const entries = await api('GET', '/api/crm/');
+    if (!entries.length) {
+      document.getElementById('crm-table').innerHTML = emptyState('No CRM entries yet.');
+      return;
+    }
+    document.getElementById('crm-table').innerHTML = `<table><thead><tr>
+      <th>ID</th><th>Customer ID</th><th>Plan Deal</th><th>Plan Type</th><th>Service</th><th>Subscription</th><th>MRC</th><th>Actions</th>
+    </tr></thead><tbody>${entries.map(e => `<tr>
+      <td style="color:var(--muted)">${e.id}</td>
+      <td style="color:var(--accent)">${e.customer_id}</td>
+      <td>${e.portal_plan_deal||'—'}</td>
+      <td>${e.plan_type ? statusBadge(e.plan_type) : '—'}</td>
+      <td>${e.service_type ? `<span class="badge badge-blue">${e.service_type}</span>` : '—'}</td>
+      <td>${e.enable_subscription ? '<span class="badge badge-green">Yes</span>' : '<span class="badge badge-red">No</span>'}</td>
+      <td>${e.siebel_mrc ? '₹'+e.siebel_mrc : '—'}</td>
+      <td><div class="actions-cell">
+        <button class="btn btn-danger btn-sm" onclick="deleteCRM(${e.id})">Delete</button>
+      </div></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load CRM','error'); }
+}
+
+async function submitCRM() {
+  const payload = {
+    customer_id: document.getElementById('crm-cid').value.trim(),
+    siebel_action: document.getElementById('crm-action').value,
+    portal_plan_deal: document.getElementById('crm-deal').value,
+    siebel_description: document.getElementById('crm-desc').value,
+    enable_subscription: document.getElementById('crm-sub').value === 'true',
+    enable_unsubscription: document.getElementById('crm-unsub').value === 'true',
+    eligible_packages: document.getElementById('crm-pkgs').value,
+    plan_type: document.getElementById('crm-plantype').value,
+    eligible_organisation: document.getElementById('crm-org').value,
+    siebel_mrc: parseFloat(document.getElementById('crm-mrc').value) || null,
+    siebel_nrc: parseFloat(document.getElementById('crm-nrc').value) || null,
+    read_only_promotions: document.getElementById('crm-ro').value === 'true',
+    allow_ad_promotions: document.getElementById('crm-ad').value === 'true',
+    service_type: document.getElementById('crm-service').value,
+    siebel_spec_subtype: document.getElementById('crm-subtype').value
+  };
+  if (!payload.customer_id) { toast('Customer ID required','error'); return; }
+  try {
+    await api('POST', '/api/crm/', payload);
+    toast('CRM entry created!');
+    closeModal('modal-crm');
+    loadCRM();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deleteCRM(id) {
+  if (!confirm('Delete this entry?')) return;
+  try {
+    await api('DELETE', `/api/crm/${id}`);
+    toast('Entry deleted');
+    loadCRM();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// --- CIS ---
+async function loadCIS() {
+  try {
+    const custs = await api('GET', '/api/cis/');
+    if (!custs.length) {
+      document.getElementById('cis-table').innerHTML = emptyState('No customers registered.');
+      return;
+    }
+    document.getElementById('cis-table').innerHTML = `<table><thead><tr>
+      <th>Customer ID</th><th>Region</th><th>State</th><th>District</th><th>ZIP</th><th>Address</th><th>Actions</th>
+    </tr></thead><tbody>${custs.map(c => `<tr>
+      <td style="color:var(--accent);font-weight:700">${c.customer_id}</td>
+      <td>${c.region}</td>
+      <td>${c.state}</td>
+      <td>${c.district}</td>
+      <td>${c.zip}</td>
+      <td style="font-size:11px;color:var(--muted)">${c.address1}${c.address2?', '+c.address2:''}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteCIS('${c.customer_id}')">Delete</button></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load CIS','error'); }
+}
+
+async function submitCIS() {
+  const payload = {
+    customer_id: document.getElementById('cis-id').value || null,
+    region: document.getElementById('cis-region').value,
+    state: document.getElementById('cis-state').value.trim(),
+    district: document.getElementById('cis-dist').value.trim(),
+    zip: document.getElementById('cis-zip').value.trim(),
+    address1: document.getElementById('cis-addr1').value.trim(),
+    address2: document.getElementById('cis-addr2').value || null,
+    geos: document.getElementById('cis-geos').value || null
+  };
+  if (!payload.state || !payload.district || !payload.zip || !payload.address1) {
+    toast('Please fill required fields','error'); return;
+  }
+  try {
+    const r = await api('POST', '/api/cis/', payload);
+    toast(`Customer ${r.customer_id} created!`);
+    closeModal('modal-cis');
+    loadCIS();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deleteCIS(id) {
+  if (!confirm('Delete this customer?')) return;
+  try {
+    await api('DELETE', `/api/cis/${id}`);
+    toast('Customer deleted');
+    loadCIS();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// --- BILLING ---
+async function loadBilling() {
+  try {
+    const deals = await api('GET', '/api/billing/deals');
+    if (!deals.length) {
+      document.getElementById('billing-table').innerHTML = emptyState('No deals yet.');
+      return;
+    }
+    document.getElementById('billing-table').innerHTML = `<table><thead><tr>
+      <th>ID</th><th>Deal Name</th><th>POID</th><th>Status</th><th>Qty</th><th>Validity</th><th>Actions</th>
+    </tr></thead><tbody>${deals.map(d => `<tr>
+      <td style="color:var(--muted)">${d.id}</td>
+      <td style="font-weight:700">${d.deal_name}</td>
+      <td style="color:var(--accent)">${d.poid||'—'}</td>
+      <td>${statusBadge(d.status)}</td>
+      <td>${d.quantity||'—'}</td>
+      <td style="font-size:11px;color:var(--muted)">${d.validity_start||''} → ${d.validity_end||''}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteDeal(${d.id})">Delete</button></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load billing','error'); }
+}
+
+async function submitBilling() {
+  const payload = {
+    deal_name: document.getElementById('b-name').value.trim(),
+    deal_description: document.getElementById('b-desc').value,
+    poid: document.getElementById('b-poid').value || null,
+    status: document.getElementById('b-status').value,
+    quantity: parseFloat(document.getElementById('b-qty').value) || null,
+    validity_start: document.getElementById('b-start').value || null,
+    validity_end: document.getElementById('b-end').value || null
+  };
+  if (!payload.deal_name) { toast('Deal name required','error'); return; }
+  try {
+    const r = await api('POST', '/api/billing/deals', payload);
+    toast('Deal created!');
+    closeModal('modal-billing');
+    loadBilling();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deleteDeal(id) {
+  if (!confirm('Delete this deal?')) return;
+  try {
+    await api('DELETE', `/api/billing/deals/${id}`);
+    toast('Deal deleted');
+    loadBilling();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// --- CHARGING ---
+async function loadCharging() {
+  try {
+    const profiles = await api('GET', '/api/charging/');
+    if (!profiles.length) {
+      document.getElementById('charging-table').innerHTML = emptyState('No charging profiles yet.');
+      return;
+    }
+    document.getElementById('charging-table').innerHTML = `<table><thead><tr>
+      <th>ID</th><th>Customer</th><th>UCID</th><th>Major Priority</th><th>Minor Priority</th><th>Interval</th><th>Thresholds</th><th>Actions</th>
+    </tr></thead><tbody>${profiles.map(p => `<tr>
+      <td style="color:var(--muted)">${p.id}</td>
+      <td style="color:var(--accent)">${p.customer_id}</td>
+      <td>${p.ucid||'—'}</td>
+      <td>${p.major_priority??'—'}</td>
+      <td>${p.minor_priority??'—'}</td>
+      <td><span class="badge badge-blue">${p.tps_charging_interval||'—'}</span></td>
+      <td style="font-size:11px">${[p.threshold_factor_1,p.threshold_factor_2,p.threshold_factor_3].filter(Boolean).join(' / ')||'—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteCharging(${p.id})">Delete</button></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) { toast('Failed to load charging','error'); }
+}
+
+async function submitCharging() {
+  const payload = {
+    customer_id: document.getElementById('ch-cid').value.trim(),
+    ucid: document.getElementById('ch-ucid').value || null,
+    major_priority: parseInt(document.getElementById('ch-major').value) || null,
+    minor_priority: parseInt(document.getElementById('ch-minor').value) || null,
+    consumption_classification: document.getElementById('ch-class').value || null,
+    tps_charging_interval: document.getElementById('ch-interval').value,
+    threshold_factor_1: parseFloat(document.getElementById('ch-t1').value) || null,
+    threshold_factor_2: parseFloat(document.getElementById('ch-t2').value) || null,
+    threshold_factor_3: parseFloat(document.getElementById('ch-t3').value) || null,
+  };
+  if (!payload.customer_id) { toast('Customer ID required','error'); return; }
+  try {
+    await api('POST', '/api/charging/', payload);
+    toast('Charging profile created!');
+    closeModal('modal-charging');
+    loadCharging();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function deleteCharging(id) {
+  if (!confirm('Delete this profile?')) return;
+  try {
+    await api('DELETE', `/api/charging/${id}`);
+    toast('Profile deleted');
+    loadCharging();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+// Init
+loadDashboard();
+</script>
+</body>
+</html>
